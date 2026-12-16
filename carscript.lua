@@ -1,5 +1,5 @@
 -- ═══════════════════════════════════════════
--- AUTO SPAWNER GUI v53 — Anchored auto + Controls disabled
+-- AUTO SPAWNER GUI v54 — Anchored auto + correcte beweging
 -- ═══════════════════════════════════════════
 
 local Players = game:GetService("Players")
@@ -71,7 +71,7 @@ deleteButton.Font = Enum.Font.GothamBold
 deleteButton.Parent = frame
 
 -- ═══════════════════════════════════════════
--- 2. AUTO BOUWEN (anchored, geen physics)
+-- 2. AUTO BOUWEN (alle onderdelen anchored)
 -- ═══════════════════════════════════════════
 
 local huidigeAuto = nil
@@ -95,18 +95,11 @@ local function bouwAuto(spawnPos)
         p.CFrame = cframe
         p.Color = kleur or Color3.fromRGB(50, 50, 50)
         p.Material = Enum.Material.SmoothPlastic
-        p.Anchored = true  -- ⚠️ ANCHORED = kan niet vliegen
+        p.Anchored = true
         p.CanCollide = true
         p.Massless = true
         p.Parent = car
         return p
-    end
-
-    local function weld(a, b)
-        local w = Instance.new("WeldConstraint")
-        w.Part0 = a
-        w.Part1 = b
-        w.Parent = a
     end
 
     local WIEL_HOOGTE = 1.8
@@ -130,18 +123,30 @@ local function bouwAuto(spawnPos)
     }
 
     for naam, pos in pairs(wielPosities) do
-        local w = maakPart("Wheel_" .. naam, wielSize, CFrame.new(pos), Color3.fromRGB(15, 15, 15))
-        w.CanCollide = false
+        maakPart("Wheel_" .. naam, wielSize, CFrame.new(pos), Color3.fromRGB(15, 15, 15))
     end
 
+    -- Lampen
     local lampSize = Vector3.new(1.2, 0.4, 0.2)
     local lampY = basisPos.Y
-    maakPart("Koplamp_L", lampSize, CFrame.new(Vector3.new(spawnPos.X - 1.5, lampY, spawnPos.Z - 4.0)), Color3.fromRGB(255, 255, 200)).Material = Enum.Material.Neon
-    maakPart("Koplamp_R", lampSize, CFrame.new(Vector3.new(spawnPos.X + 1.5, lampY, spawnPos.Z - 4.0)), Color3.fromRGB(255, 255, 200)).Material = Enum.Material.Neon
-    maakPart("Achterlamp_L", lampSize, CFrame.new(Vector3.new(spawnPos.X - 1.5, lampY, spawnPos.Z + 4.0)), Color3.fromRGB(200, 0, 0)).Material = Enum.Material.Neon
-    maakPart("Achterlamp_R", lampSize, CFrame.new(Vector3.new(spawnPos.X + 1.5, lampY, spawnPos.Z + 4.0)), Color3.fromRGB(200, 0, 0)).Material = Enum.Material.Neon
+    local kL = maakPart("Koplamp_L", lampSize, CFrame.new(Vector3.new(spawnPos.X - 1.5, lampY, spawnPos.Z - 4.0)), Color3.fromRGB(255, 255, 200))
+    local kR = maakPart("Koplamp_R", lampSize, CFrame.new(Vector3.new(spawnPos.X + 1.5, lampY, spawnPos.Z - 4.0)), Color3.fromRGB(255, 255, 200))
+    local aL = maakPart("Achterlamp_L", lampSize, CFrame.new(Vector3.new(spawnPos.X - 1.5, lampY, spawnPos.Z + 4.0)), Color3.fromRGB(200, 0, 0))
+    local aR = maakPart("Achterlamp_R", lampSize, CFrame.new(Vector3.new(spawnPos.X + 1.5, lampY, spawnPos.Z + 4.0)), Color3.fromRGB(200, 0, 0))
+    kL.Material = Enum.Material.Neon
+    kR.Material = Enum.Material.Neon
+    aL.Material = Enum.Material.Neon
+    aR.Material = Enum.Material.Neon
 
+    -- Groene seat
     maakPart("SeatBlok", Vector3.new(2.0, 0.4, 2.0), CFrame.new(basisPos + Vector3.new(0, BODY_HOOGTE/2 + 0.2, 0)), Color3.fromRGB(0, 200, 0))
+
+    -- Onthoud de relatieve posities van alle onderdelen t.o.v. de body
+    for _, d in ipairs(car:GetDescendants()) do
+        if d:IsA("BasePart") and d ~= body then
+            d:SetAttribute("RelOffset", tostring(body.CFrame:ToObjectSpace(d.CFrame)))
+        end
+    end
 
     return car
 end
@@ -166,7 +171,7 @@ RunService.Heartbeat:Connect(function(dt)
 
         local forward = autoCF.LookVector
         local move = forward * throttle * MAX_SPEED * dt
-        move = Vector3.new(move.X, 0, move.Z)
+        move = Vector3.new(move.X, 0, move.Z)  -- Y = 0
 
         local newPos = autoCF.Position + move
         local newCF = CFrame.new(newPos) * (autoCF - autoCF.Position)
@@ -176,19 +181,23 @@ RunService.Heartbeat:Connect(function(dt)
         end
 
         autoCF = newCF
+        huidigeBody.CFrame = autoCF
 
-        -- Verplaats de auto (alle onderdelen zijn anchored, dus we zetten ze allemaal)
+        -- Verplaats alle andere onderdelen mee op basis van de relatieve offset
         for _, d in ipairs(huidigeAuto:GetDescendants()) do
-            if d:IsA("BasePart") then
-                local offset = d.CFrame - (d.CFrame.Position - autoCF.Position)
-                d.CFrame = autoCF * (d.CFrame - autoCF.Position + autoCF.Position)
+            if d:IsA("BasePart") and d ~= huidigeBody then
+                local relStr = d:GetAttribute("RelOffset")
+                if relStr then
+                    local relCF = body.CFrame:ToObjectSpace(d.CFrame)
+                    d.CFrame = autoCF * relCF
+                end
             end
         end
     end
 end)
 
 -- ═══════════════════════════════════════════
--- 4. INSTAP LOCK — speler op de auto, controls uit
+-- 4. INSTAP LOCK — speler op de auto
 -- ═══════════════════════════════════════════
 
 local function startLock()
@@ -203,13 +212,11 @@ local function startLock()
         local humanoid = character:FindFirstChildOfClass("Humanoid")
         if not hrp or not humanoid then return end
 
-        -- Zet de humanoid uit (maar niet Enabled = false, want dan kan hij niet meer zitten)
         humanoid.WalkSpeed = 0
         humanoid.JumpPower = 0
         humanoid.JumpHeight = 0
         humanoid.AutoRotate = false
 
-        -- Zet de speler OP de auto
         hrp.CFrame = huidigeBody.CFrame * CFrame.new(0, 1.2, 0)
     end)
 end
@@ -289,4 +296,4 @@ deleteButton.MouseButton1Click:Connect(function()
     end
 end)
 
-print("✅ Auto Spawner v53 geladen! Auto is anchored, vliegt niet meer.")
+print("✅ Auto Spawner v54 geladen! Anchored auto + CFrame beweging.")
