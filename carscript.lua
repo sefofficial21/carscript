@@ -1,5 +1,5 @@
 -- ═══════════════════════════════════════════
--- AUTO SPAWNER GUI v50 — Auto volgt character
+-- AUTO SPAWNER GUI v51 — Auto op de grond, speler erop
 -- ═══════════════════════════════════════════
 
 local Players = game:GetService("Players")
@@ -77,6 +77,7 @@ deleteButton.Parent = frame
 local huidigeAuto = nil
 local huidigeBody = nil
 local isInAuto = false
+local lockConnection = nil
 
 local function bouwAuto(spawnPos)
     if huidigeAuto then huidigeAuto:Destroy() end
@@ -112,6 +113,7 @@ local function bouwAuto(spawnPos)
     local BODY_HOOGTE = 1.2
     local BALLAST_HOOGTE = 0.4
 
+    -- Automatische hoogte zodat auto op de grond staat
     local wielY = (WIEL_HOOGTE / 2) + 0.5
     local bodyY = wielY + 1.3
     local ballastY = bodyY - 0.8
@@ -168,6 +170,7 @@ local function bouwAuto(spawnPos)
     seatBlok.Massless = true
     weld(body, seatBlok)
 
+    -- Zorg dat de auto op de grond blijft (geen vliegen)
     local att = Instance.new("Attachment")
     att.Parent = body
     att.WorldPosition = body.Position
@@ -202,6 +205,7 @@ local function bouwAuto(spawnPos)
             if UserInputService:IsKeyDown(Enum.KeyCode.D) then steer = 1 end
         end
 
+        -- Belangrijk: Y altijd 0 zodat de auto niet vliegt
         local forward = body.CFrame.LookVector
         local vel = forward * throttle * MAX_SPEED
         vel = Vector3.new(vel.X, 0, vel.Z)
@@ -235,20 +239,49 @@ local function bouwAuto(spawnPos)
 end
 
 -- ═══════════════════════════════════════════
--- 3. AUTO VOLGT CHARACTER (als "ingestapt")
+-- 3. INSTAP LOCK — speler op de auto
 -- ═══════════════════════════════════════════
 
-RunService.Heartbeat:Connect(function()
-    if not isInAuto or not huidigeBody or not huidigeBody.Parent then return end
+local function startLock()
+    if lockConnection then lockConnection:Disconnect() end
+
+    lockConnection = RunService.RenderStepped:Connect(function()
+        if not isInAuto or not huidigeBody or not huidigeBody.Parent then return end
+
+        local character = player.Character
+        if not character then return end
+        local hrp = character:FindFirstChild("HumanoidRootPart")
+        local humanoid = character:FindFirstChildOfClass("Humanoid")
+        if not hrp or not humanoid then return end
+
+        -- Bevries de humanoid zodat hij niet wegloopt
+        humanoid.WalkSpeed = 0
+        humanoid.JumpPower = 0
+        humanoid.JumpHeight = 0
+        humanoid.AutoRotate = false
+
+        -- Zet de speler OP de auto (niet erin)
+        hrp.CFrame = huidigeBody.CFrame * CFrame.new(0, BODY_HOOGTE/2 + 1.2, 0)
+    end)
+end
+
+local function stopLock()
+    if lockConnection then
+        lockConnection:Disconnect()
+        lockConnection = nil
+    end
 
     local character = player.Character
-    if not character then return end
-    local hrp = character:FindFirstChild("HumanoidRootPart")
-    if not hrp then return end
-
-    -- Zet de auto onder de voeten van de character
-    huidigeBody.CFrame = CFrame.new(hrp.Position - Vector3.new(0, 2.2, 0)) * (huidigeBody.CFrame - huidigeBody.CFrame.Position)
-end)
+    if character then
+        local humanoid = character:FindFirstChildOfClass("Humanoid")
+        if humanoid then
+            humanoid.WalkSpeed = 16
+            humanoid.JumpPower = 50
+            humanoid.JumpHeight = 7.2
+            humanoid.AutoRotate = true
+        end
+    end
+end
 
 -- ═══════════════════════════════════════════
 -- 4. KNOP ACTIES
@@ -278,9 +311,11 @@ sitButton.MouseButton1Click:Connect(function()
 
     if not isInAuto then
         isInAuto = true
+        startLock()
         sitButton.Text = "✅ Ingestapt!"
     else
         isInAuto = false
+        stopLock()
         sitButton.Text = "✅ Uitgestapt!"
     end
 
@@ -291,6 +326,7 @@ end)
 deleteButton.MouseButton1Click:Connect(function()
     if huidigeAuto then
         isInAuto = false
+        stopLock()
         huidigeAuto:Destroy()
         huidigeAuto = nil
         huidigeBody = nil
@@ -304,4 +340,4 @@ deleteButton.MouseButton1Click:Connect(function()
     end
 end)
 
-print("✅ Auto Spawner v50 geladen! Auto volgt character als je instapt.")
+print("✅ Auto Spawner v51 geladen! Speler blijft op de auto, auto vliegt niet meer.")
