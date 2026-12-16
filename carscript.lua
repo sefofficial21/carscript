@@ -1,5 +1,5 @@
 -- ═══════════════════════════════════════════
--- AUTO SPAWNER GUI v49 — Echte fix
+-- AUTO SPAWNER GUI v50 — Auto volgt character
 -- ═══════════════════════════════════════════
 
 local Players = game:GetService("Players")
@@ -77,7 +77,6 @@ deleteButton.Parent = frame
 local huidigeAuto = nil
 local huidigeBody = nil
 local isInAuto = false
-local lockConnection = nil
 
 local function bouwAuto(spawnPos)
     if huidigeAuto then huidigeAuto:Destroy() end
@@ -165,7 +164,7 @@ local function bouwAuto(spawnPos)
     end
 
     local seatBlok = maakPart("SeatBlok", Vector3.new(2.0, 0.4, 2.0), CFrame.new(basisPos + Vector3.new(0, BODY_HOOGTE/2 + 0.2, 0)), Color3.fromRGB(0, 200, 0))
-    seatBlok.CanCollide = false
+    seatBlok.CanCollide = true
     seatBlok.Massless = true
     weld(body, seatBlok)
 
@@ -236,47 +235,20 @@ local function bouwAuto(spawnPos)
 end
 
 -- ═══════════════════════════════════════════
--- 3. INSTAP LOCK (Humanoid.Enabled = false)
+-- 3. AUTO VOLGT CHARACTER (als "ingestapt")
 -- ═══════════════════════════════════════════
 
-local function startLock()
-    if lockConnection then lockConnection:Disconnect() end
-
-    lockConnection = RunService.RenderStepped:Connect(function()
-        if not isInAuto or not huidigeBody or not huidigeBody.Parent then return end
-
-        local character = player.Character
-        if not character then return end
-        local hrp = character:FindFirstChild("HumanoidRootPart")
-        local humanoid = character:FindFirstChildOfClass("Humanoid")
-        if not hrp or not humanoid then return end
-
-        humanoid.Enabled = false
-        humanoid.WalkSpeed = 0
-        humanoid.JumpPower = 0
-        humanoid.AutoRotate = false
-
-        hrp.CFrame = huidigeBody.CFrame * CFrame.new(0, BODY_HOOGTE/2 + 1.2, 0)
-    end)
-end
-
-local function stopLock()
-    if lockConnection then
-        lockConnection:Disconnect()
-        lockConnection = nil
-    end
+RunService.Heartbeat:Connect(function()
+    if not isInAuto or not huidigeBody or not huidigeBody.Parent then return end
 
     local character = player.Character
-    if character then
-        local humanoid = character:FindFirstChildOfClass("Humanoid")
-        if humanoid then
-            humanoid.Enabled = true
-            humanoid.WalkSpeed = 16
-            humanoid.JumpPower = 50
-            humanoid.AutoRotate = true
-        end
-    end
-end
+    if not character then return end
+    local hrp = character:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+
+    -- Zet de auto onder de voeten van de character
+    huidigeBody.CFrame = CFrame.new(hrp.Position - Vector3.new(0, 2.2, 0)) * (huidigeBody.CFrame - huidigeBody.CFrame.Position)
+end)
 
 -- ═══════════════════════════════════════════
 -- 4. KNOP ACTIES
@@ -306,11 +278,9 @@ sitButton.MouseButton1Click:Connect(function()
 
     if not isInAuto then
         isInAuto = true
-        startLock()
         sitButton.Text = "✅ Ingestapt!"
     else
         isInAuto = false
-        stopLock()
         sitButton.Text = "✅ Uitgestapt!"
     end
 
@@ -321,7 +291,6 @@ end)
 deleteButton.MouseButton1Click:Connect(function()
     if huidigeAuto then
         isInAuto = false
-        stopLock()
         huidigeAuto:Destroy()
         huidigeAuto = nil
         huidigeBody = nil
@@ -335,4 +304,4 @@ deleteButton.MouseButton1Click:Connect(function()
     end
 end)
 
-print("✅ Auto Spawner v49 geladen! Instappen gebruikt Humanoid.Enabled = false.")
+print("✅ Auto Spawner v50 geladen! Auto volgt character als je instapt.")
