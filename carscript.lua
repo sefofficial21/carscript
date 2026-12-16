@@ -1,5 +1,5 @@
 -- ═══════════════════════════════════════════
--- AUTO SPAWNER GUI v39 — 100% CFrame lock
+-- AUTO SPAWNER GUI v40 — Harde CFrame lock
 -- ═══════════════════════════════════════════
 
 local Players = game:GetService("Players")
@@ -78,6 +78,8 @@ local huidigeAuto = nil
 local huidigeBody = nil
 local isInAuto = false
 local lockConnection = nil
+local origineleWalkSpeed = 16
+local origineleJumpPower = 50
 
 local function bouwAuto(spawnPos)
     if huidigeAuto then huidigeAuto:Destroy() end
@@ -154,7 +156,7 @@ local function bouwAuto(spawnPos)
 
     local koplampL = maakPart("Koplamp_L", lampSize, CFrame.new(Vector3.new(spawnPos.X - 1.5, lampY, lampZVoor)), voorLampKleur)
     local koplampR = maakPart("Koplamp_R", lampSize, CFrame.new(Vector3.new(spawnPos.X + 1.5, lampY, lampZVoor)), voorLampKleur)
-    local achterlampL = maakPart("Achterlamp_L", lampSize, CFrame.new(Vector3.new(spawnPos.X - 1.5, lampY, lampZAchter)), achterLampKleur)
+    local achterlampL = maakPart("Achterlamp_L", lampSize, CFrame.new(Vector3.new(spawnPos.X - 1.5, lampY, lampZAchter)), achterlampKleur)
     local achterlampR = maakPart("Achterlamp_R", lampSize, CFrame.new(Vector3.new(spawnPos.X + 1.5, lampY, lampZAchter)), achterlampKleur)
 
     for _, lamp in ipairs({koplampL, koplampR, achterlampL, achterlampR}) do
@@ -165,7 +167,7 @@ local function bouwAuto(spawnPos)
     end
 
     local seatBlok = maakPart("SeatBlok", Vector3.new(2.0, 0.4, 2.0), CFrame.new(basisPos + Vector3.new(0, BODY_HOOGTE/2 + 0.2, 0)), Color3.fromRGB(0, 200, 0))
-    seatBlok.CanCollide = false
+    seatBlok.CanCollide = true
     seatBlok.Massless = true
     weld(body, seatBlok)
 
@@ -236,13 +238,22 @@ local function bouwAuto(spawnPos)
 end
 
 -- ═══════════════════════════════════════════
--- 3. INSTAP / UITSTAP + LOCK
+-- 3. HARDE LOCK OP DE AUTO
 -- ═══════════════════════════════════════════
 
 local function startLock()
     if lockConnection then lockConnection:Disconnect() end
 
-    lockConnection = RunService.Heartbeat:Connect(function()
+    local character = player.Character
+    if character then
+        local humanoid = character:FindFirstChildOfClass("Humanoid")
+        if humanoid then
+            origineleWalkSpeed = humanoid.WalkSpeed
+            origineleJumpPower = humanoid.JumpPower
+        end
+    end
+
+    lockConnection = RunService.RenderStepped:Connect(function()
         if not isInAuto or not huidigeBody or not huidigeBody.Parent then return end
 
         local character = player.Character
@@ -251,13 +262,15 @@ local function startLock()
         local humanoid = character:FindFirstChildOfClass("Humanoid")
         if not hrp or not humanoid then return end
 
+        -- Bevries de humanoid volledig
         humanoid.WalkSpeed = 0
         humanoid.JumpPower = 0
         humanoid.JumpHeight = 0
+        humanoid.AutoRotate = false
         humanoid.PlatformStand = true
-        humanoid:ChangeState(Enum.HumanoidStateType.Seated)
 
-        hrp.CFrame = huidigeBody.CFrame * CFrame.new(0, BODY_HOOGTE + 1.2, 0)
+        -- Forceer positie op de auto
+        hrp.CFrame = huidigeBody.CFrame * CFrame.new(0, BODY_HOOGTE/2 + 1.0, 0)
     end)
 end
 
@@ -271,11 +284,10 @@ local function stopLock()
     if character then
         local humanoid = character:FindFirstChildOfClass("Humanoid")
         if humanoid then
-            humanoid.WalkSpeed = 16
-            humanoid.JumpPower = 50
-            humanoid.JumpHeight = 7.2
+            humanoid.WalkSpeed = origineleWalkSpeed
+            humanoid.JumpPower = origineleJumpPower
+            humanoid.AutoRotate = true
             humanoid.PlatformStand = false
-            humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
         end
     end
 end
@@ -333,4 +345,4 @@ deleteButton.MouseButton1Click:Connect(function()
     end
 end)
 
-print("✅ Auto Spawner v39 geladen! Gebruik 'Instappen' om vast te zitten op de auto.")
+print("✅ Auto Spawner v40 geladen! Gebruik 'Instappen' om vast te zitten.")
