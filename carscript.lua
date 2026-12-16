@@ -1,5 +1,5 @@
 -- ═══════════════════════════════════════════
--- AUTO SPAWNER GUI v36 — 100% vast aan de auto
+-- AUTO SPAWNER GUI v37 — PlatformStand + CFrame lock
 -- ═══════════════════════════════════════════
 
 local Players = game:GetService("Players")
@@ -76,8 +76,8 @@ deleteButton.Parent = frame
 
 local huidigeAuto = nil
 local huidigeBody = nil
+local huidigeSeatBlok = nil
 local isInAuto = false
-local autoWeld = nil
 
 local function bouwAuto(spawnPos)
     if huidigeAuto then huidigeAuto:Destroy() end
@@ -164,10 +164,12 @@ local function bouwAuto(spawnPos)
         weld(body, lamp)
     end
 
+    -- Groene seat blok (alleen visueel, geen VehicleSeat)
     local seatBlok = maakPart("SeatBlok", Vector3.new(2.0, 0.4, 2.0), CFrame.new(basisPos + Vector3.new(0, BODY_HOOGTE/2 + 0.2, 0)), Color3.fromRGB(0, 200, 0))
     seatBlok.CanCollide = false
     seatBlok.Massless = true
     weld(body, seatBlok)
+    huidigeSeatBlok = seatBlok
 
     local att = Instance.new("Attachment")
     att.Parent = body
@@ -236,7 +238,29 @@ local function bouwAuto(spawnPos)
 end
 
 -- ═══════════════════════════════════════════
--- 3. KNOP ACTIES
+-- 3. CHARACTER OP AUTO HOUDEN (PlatformStand)
+-- ═══════════════════════════════════════════
+
+RunService.Heartbeat:Connect(function()
+    if not isInAuto or not huidigeBody or not huidigeBody.Parent then return end
+
+    local character = player.Character
+    if not character then return end
+    local hrp = character:FindFirstChild("HumanoidRootPart")
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    if not hrp or not humanoid then return end
+
+    -- Zet Humanoid op PlatformStand zodat hij niet valt of wegloopt
+    humanoid.PlatformStand = true
+    humanoid.Sit = false
+    humanoid.Jump = false
+
+    -- Teleporteer character naar de auto elke frame
+    hrp.CFrame = huidigeBody.CFrame * CFrame.new(0, BODY_HOOGTE/2 + 1.2, 0)
+end)
+
+-- ═══════════════════════════════════════════
+-- 4. KNOP ACTIES
 -- ═══════════════════════════════════════════
 
 spawnButton.MouseButton1Click:Connect(function()
@@ -263,35 +287,16 @@ sitButton.MouseButton1Click:Connect(function()
 
     local character = player.Character
     if not character then return end
-    local hrp = character:FindFirstChild("HumanoidRootPart")
     local humanoid = character:FindFirstChildOfClass("Humanoid")
-    if not hrp or not humanoid then return end
+    if not humanoid then return end
 
     if not isInAuto then
-        -- Instappen: zet character op de auto en WELD vast
         isInAuto = true
-        hrp.CFrame = huidigeBody.CFrame + Vector3.new(0, 1.5, 0)
-
-        if autoWeld then autoWeld:Destroy() end
-        autoWeld = Instance.new("WeldConstraint")
-        autoWeld.Part0 = hrp
-        autoWeld.Part1 = huidigeBody
-        autoWeld.Parent = hrp
-
-        humanoid.Sit = true
-        humanoid.Jump = false
-
+        humanoid.PlatformStand = true
         sitButton.Text = "✅ Ingestapt!"
     else
-        -- Uitstappen: verwijder weld
         isInAuto = false
-        if autoWeld then
-            autoWeld:Destroy()
-            autoWeld = nil
-        end
-        humanoid.Sit = false
-
-        hrp.CFrame = huidigeBody.CFrame + Vector3.new(5, 1.5, 0)
+        humanoid.PlatformStand = false
         sitButton.Text = "✅ Uitgestapt!"
     end
 
@@ -302,9 +307,10 @@ end)
 deleteButton.MouseButton1Click:Connect(function()
     if huidigeAuto then
         isInAuto = false
-        if autoWeld then
-            autoWeld:Destroy()
-            autoWeld = nil
+        local character = player.Character
+        if character then
+            local humanoid = character:FindFirstChildOfClass("Humanoid")
+            if humanoid then humanoid.PlatformStand = false end
         end
         huidigeAuto:Destroy()
         huidigeAuto = nil
@@ -315,4 +321,4 @@ deleteButton.MouseButton1Click:Connect(function()
     end
 end)
 
-print("✅ Auto Spawner v36 geladen! Character zit nu 100% vast aan de auto.")
+print("✅ Auto Spawner v37 geladen! Character blijft nu 100% op de auto via PlatformStand.")
