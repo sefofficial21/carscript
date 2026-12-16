@@ -1,5 +1,5 @@
 -- ═══════════════════════════════════════════
--- AUTO SPAWNER GUI — Voor Executor (loadstring)
+-- AUTO SPAWNER GUI v31 — Met automatisch instappen
 -- ═══════════════════════════════════════════
 
 local Players = game:GetService("Players")
@@ -7,12 +7,11 @@ local RunService = game:GetService("RunService")
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 
--- Verwijder oude GUI als die bestaat
 local oudeGui = playerGui:FindFirstChild("AutoSpawnerGui")
 if oudeGui then oudeGui:Destroy() end
 
 -- ═══════════════════════════════════════════
--- 1. GUI AANMAKEN
+-- 1. GUI
 -- ═══════════════════════════════════════════
 
 local gui = Instance.new("ScreenGui")
@@ -21,11 +20,9 @@ gui.ResetOnSpawn = false
 gui.Parent = playerGui
 
 local frame = Instance.new("Frame")
-frame.Name = "MainFrame"
-frame.Size = UDim2.new(0, 200, 0, 120)
+frame.Size = UDim2.new(0, 200, 0, 140)
 frame.Position = UDim2.new(0, 20, 0, 20)
 frame.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
-frame.BackgroundTransparency = 0.1
 frame.BorderSizePixel = 0
 frame.Parent = gui
 
@@ -40,7 +37,7 @@ title.Parent = frame
 
 local spawnButton = Instance.new("TextButton")
 spawnButton.Size = UDim2.new(0.9, 0, 0, 40)
-spawnButton.Position = UDim2.new(0.05, 0, 0.35, 0)
+spawnButton.Position = UDim2.new(0.05, 0, 0.28, 0)
 spawnButton.BackgroundColor3 = Color3.fromRGB(0, 170, 80)
 spawnButton.BorderSizePixel = 0
 spawnButton.Text = "Auto Spawnen"
@@ -49,9 +46,20 @@ spawnButton.TextScaled = true
 spawnButton.Font = Enum.Font.GothamBold
 spawnButton.Parent = frame
 
+local sitButton = Instance.new("TextButton")
+sitButton.Size = UDim2.new(0.9, 0, 0, 30)
+sitButton.Position = UDim2.new(0.05, 0, 0.55, 0)
+sitButton.BackgroundColor3 = Color3.fromRGB(50, 120, 200)
+sitButton.BorderSizePixel = 0
+sitButton.Text = "Instappen"
+sitButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+sitButton.TextScaled = true
+sitButton.Font = Enum.Font.GothamBold
+sitButton.Parent = frame
+
 local deleteButton = Instance.new("TextButton")
 deleteButton.Size = UDim2.new(0.9, 0, 0, 30)
-deleteButton.Position = UDim2.new(0.05, 0, 0.72, 0)
+deleteButton.Position = UDim2.new(0.05, 0, 0.78, 0)
 deleteButton.BackgroundColor3 = Color3.fromRGB(170, 40, 40)
 deleteButton.BorderSizePixel = 0
 deleteButton.Text = "Auto Verwijderen"
@@ -61,7 +69,7 @@ deleteButton.Font = Enum.Font.GothamBold
 deleteButton.Parent = frame
 
 -- ═══════════════════════════════════════════
--- 2. AUTO BOUWEN (dezelfde code als v30)
+-- 2. AUTO BOUWEN
 -- ═══════════════════════════════════════════
 
 local function bouwAuto(spawnPos)
@@ -152,8 +160,8 @@ local function bouwAuto(spawnPos)
 
     local seat = Instance.new("VehicleSeat")
     seat.Name = "VehicleSeat"
-    seat.Size = Vector3.new(1.8, 0.4, 1.8)
-    seat.CFrame = CFrame.new(basisPos + Vector3.new(0, BODY_HOOGTE/2 + 0.2, 0))
+    seat.Size = Vector3.new(2.4, 0.6, 2.4) -- Groter!
+    seat.CFrame = CFrame.new(basisPos + Vector3.new(0, BODY_HOOGTE/2 + 0.3, 0))
     seat.Color = Color3.fromRGB(0, 200, 0)
     seat.Anchored = false
     seat.CanCollide = true
@@ -244,6 +252,29 @@ spawnButton.MouseButton1Click:Connect(function()
     spawnButton.Text = "Auto Spawnen"
 end)
 
+-- Instappen knop
+sitButton.MouseButton1Click:Connect(function()
+    local car = workspace:FindFirstChild("AutoVanScript")
+    if not car then
+        sitButton.Text = "❌ Geen auto!"
+        task.wait(1)
+        sitButton.Text = "Instappen"
+        return
+    end
+
+    local seat = car:FindFirstChild("VehicleSeat")
+    local character = player.Character
+    if not seat or not character then return end
+
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    if humanoid then
+        seat:Sit(humanoid)
+        sitButton.Text = "✅ Ingestapt!"
+        task.wait(1)
+        sitButton.Text = "Instappen"
+    end
+end)
+
 deleteButton.MouseButton1Click:Connect(function()
     local oudeAuto = workspace:FindFirstChild("AutoVanScript")
     if oudeAuto then
@@ -254,4 +285,4 @@ deleteButton.MouseButton1Click:Connect(function()
     end
 end)
 
-print("✅ Auto Spawner GUI geladen!")
+print("✅ Auto Spawner v31 geladen! Gebruik de blauwe 'Instappen' knop.")
