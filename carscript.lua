@@ -1,5 +1,5 @@
 -- ═══════════════════════════════════════════
--- AUTO SPAWNER GUI v37 — PlatformStand + CFrame lock
+-- AUTO SPAWNER GUI v38 — Sta op de auto en rijdt
 -- ═══════════════════════════════════════════
 
 local Players = game:GetService("Players")
@@ -53,7 +53,7 @@ sitButton.Size = UDim2.new(0.9, 0, 0, 35)
 sitButton.Position = UDim2.new(0.05, 0, 0.50, 0)
 sitButton.BackgroundColor3 = Color3.fromRGB(50, 120, 200)
 sitButton.BorderSizePixel = 0
-sitButton.Text = "Instappen"
+sitButton.Text = "Rijden Aan/Uit"
 sitButton.TextColor3 = Color3.fromRGB(255, 255, 255)
 sitButton.TextScaled = true
 sitButton.Font = Enum.Font.GothamBold
@@ -76,8 +76,7 @@ deleteButton.Parent = frame
 
 local huidigeAuto = nil
 local huidigeBody = nil
-local huidigeSeatBlok = nil
-local isInAuto = false
+local isRijden = false
 
 local function bouwAuto(spawnPos)
     if huidigeAuto then huidigeAuto:Destroy() end
@@ -164,12 +163,11 @@ local function bouwAuto(spawnPos)
         weld(body, lamp)
     end
 
-    -- Groene seat blok (alleen visueel, geen VehicleSeat)
-    local seatBlok = maakPart("SeatBlok", Vector3.new(2.0, 0.4, 2.0), CFrame.new(basisPos + Vector3.new(0, BODY_HOOGTE/2 + 0.2, 0)), Color3.fromRGB(0, 200, 0))
-    seatBlok.CanCollide = false
-    seatBlok.Massless = true
-    weld(body, seatBlok)
-    huidigeSeatBlok = seatBlok
+    -- Groot groen platform om op te staan
+    local platform = maakPart("Platform", Vector3.new(3.0, 0.4, 3.0), CFrame.new(basisPos + Vector3.new(0, BODY_HOOGTE/2 + 0.3, 0)), Color3.fromRGB(0, 200, 0))
+    platform.CanCollide = true
+    platform.Massless = true
+    weld(body, platform)
 
     local att = Instance.new("Attachment")
     att.Parent = body
@@ -198,7 +196,7 @@ local function bouwAuto(spawnPos)
         local throttle = 0
         local steer = 0
 
-        if isInAuto then
+        if isRijden then
             if UserInputService:IsKeyDown(Enum.KeyCode.W) then throttle = 1 end
             if UserInputService:IsKeyDown(Enum.KeyCode.S) then throttle = -1 end
             if UserInputService:IsKeyDown(Enum.KeyCode.A) then steer = -1 end
@@ -216,7 +214,7 @@ local function bouwAuto(spawnPos)
             angularVel.AngularVelocity = Vector3.new(0, 0, 0)
         end
 
-        if isInAuto then
+        if isRijden then
             koplampL.Color = voorLampKleur
             koplampR.Color = voorLampKleur
             if throttle < -0.1 or math.abs(throttle) < 0.1 then
@@ -238,29 +236,7 @@ local function bouwAuto(spawnPos)
 end
 
 -- ═══════════════════════════════════════════
--- 3. CHARACTER OP AUTO HOUDEN (PlatformStand)
--- ═══════════════════════════════════════════
-
-RunService.Heartbeat:Connect(function()
-    if not isInAuto or not huidigeBody or not huidigeBody.Parent then return end
-
-    local character = player.Character
-    if not character then return end
-    local hrp = character:FindFirstChild("HumanoidRootPart")
-    local humanoid = character:FindFirstChildOfClass("Humanoid")
-    if not hrp or not humanoid then return end
-
-    -- Zet Humanoid op PlatformStand zodat hij niet valt of wegloopt
-    humanoid.PlatformStand = true
-    humanoid.Sit = false
-    humanoid.Jump = false
-
-    -- Teleporteer character naar de auto elke frame
-    hrp.CFrame = huidigeBody.CFrame * CFrame.new(0, BODY_HOOGTE/2 + 1.2, 0)
-end)
-
--- ═══════════════════════════════════════════
--- 4. KNOP ACTIES
+-- 3. KNOP ACTIES
 -- ═══════════════════════════════════════════
 
 spawnButton.MouseButton1Click:Connect(function()
@@ -278,40 +254,19 @@ spawnButton.MouseButton1Click:Connect(function()
 end)
 
 sitButton.MouseButton1Click:Connect(function()
-    if not huidigeAuto or not huidigeBody then
-        sitButton.Text = "❌ Geen auto!"
-        task.wait(1)
-        sitButton.Text = "Instappen"
-        return
-    end
-
-    local character = player.Character
-    if not character then return end
-    local humanoid = character:FindFirstChildOfClass("Humanoid")
-    if not humanoid then return end
-
-    if not isInAuto then
-        isInAuto = true
-        humanoid.PlatformStand = true
-        sitButton.Text = "✅ Ingestapt!"
+    isRijden = not isRijden
+    if isRijden then
+        sitButton.Text = "✅ Rijden AAN"
     else
-        isInAuto = false
-        humanoid.PlatformStand = false
-        sitButton.Text = "✅ Uitgestapt!"
+        sitButton.Text = "Rijden UIT"
     end
-
     task.wait(1)
-    sitButton.Text = "Instappen"
+    sitButton.Text = "Rijden Aan/Uit"
 end)
 
 deleteButton.MouseButton1Click:Connect(function()
     if huidigeAuto then
-        isInAuto = false
-        local character = player.Character
-        if character then
-            local humanoid = character:FindFirstChildOfClass("Humanoid")
-            if humanoid then humanoid.PlatformStand = false end
-        end
+        isRijden = false
         huidigeAuto:Destroy()
         huidigeAuto = nil
         huidigeBody = nil
@@ -321,4 +276,4 @@ deleteButton.MouseButton1Click:Connect(function()
     end
 end)
 
-print("✅ Auto Spawner v37 geladen! Character blijft nu 100% op de auto via PlatformStand.")
+print("✅ Auto Spawner v38 geladen! Stap op de groene platform en klik 'Rijden Aan'.")
