@@ -1,10 +1,9 @@
 -- ═══════════════════════════════════════════
--- AUTO SPAWNER GUI v43 — Echte seat + vastzitten
+-- AUTO SPAWNER GUI v44 — Echte seat, character blijft zitten
 -- ═══════════════════════════════════════════
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -22,7 +21,7 @@ gui.ResetOnSpawn = false
 gui.Parent = playerGui
 
 local frame = Instance.new("Frame")
-frame.Size = UDim2.new(0, 200, 0, 150)
+frame.Size = UDim2.new(0, 200, 0, 130)
 frame.Position = UDim2.new(0, 20, 0, 20)
 frame.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
 frame.BorderSizePixel = 0
@@ -39,7 +38,7 @@ title.Parent = frame
 
 local spawnButton = Instance.new("TextButton")
 spawnButton.Size = UDim2.new(0.9, 0, 0, 35)
-spawnButton.Position = UDim2.new(0.05, 0, 0.25, 0)
+spawnButton.Position = UDim2.new(0.05, 0, 0.3, 0)
 spawnButton.BackgroundColor3 = Color3.fromRGB(0, 170, 80)
 spawnButton.BorderSizePixel = 0
 spawnButton.Text = "Auto Spawnen"
@@ -50,7 +49,7 @@ spawnButton.Parent = frame
 
 local sitButton = Instance.new("TextButton")
 sitButton.Size = UDim2.new(0.9, 0, 0, 35)
-sitButton.Position = UDim2.new(0.05, 0, 0.50, 0)
+sitButton.Position = UDim2.new(0.05, 0, 0.58, 0)
 sitButton.BackgroundColor3 = Color3.fromRGB(50, 120, 200)
 sitButton.BorderSizePixel = 0
 sitButton.Text = "Instappen"
@@ -58,17 +57,6 @@ sitButton.TextColor3 = Color3.fromRGB(255, 255, 255)
 sitButton.TextScaled = true
 sitButton.Font = Enum.Font.GothamBold
 sitButton.Parent = frame
-
-local deleteButton = Instance.new("TextButton")
-deleteButton.Size = UDim2.new(0.9, 0, 0, 30)
-deleteButton.Position = UDim2.new(0.05, 0, 0.75, 0)
-deleteButton.BackgroundColor3 = Color3.fromRGB(170, 40, 40)
-deleteButton.BorderSizePixel = 0
-deleteButton.Text = "Auto Verwijderen"
-deleteButton.TextColor3 = Color3.fromRGB(255, 255, 255)
-deleteButton.TextScaled = true
-deleteButton.Font = Enum.Font.GothamBold
-deleteButton.Parent = frame
 
 -- ═══════════════════════════════════════════
 -- 2. AUTO BOUWEN
@@ -78,7 +66,6 @@ local huidigeAuto = nil
 local huidigeBody = nil
 local huidigeSeat = nil
 local isInAuto = false
-local autoWeld = nil
 
 local function bouwAuto(spawnPos)
     if huidigeAuto then huidigeAuto:Destroy() end
@@ -145,27 +132,7 @@ local function bouwAuto(spawnPos)
         weld(body, w)
     end
 
-    local voorLampKleur = Color3.fromRGB(255, 255, 200)
-    local achterLampKleur = Color3.fromRGB(200, 0, 0)
-
-    local lampSize = Vector3.new(1.2, 0.4, 0.2)
-    local lampY = basisPos.Y
-    local lampZVoor = spawnPos.Z - 4.0
-    local lampZAchter = spawnPos.Z + 4.0
-
-    local koplampL = maakPart("Koplamp_L", lampSize, CFrame.new(Vector3.new(spawnPos.X - 1.5, lampY, lampZVoor)), voorLampKleur)
-    local koplampR = maakPart("Koplamp_R", lampSize, CFrame.new(Vector3.new(spawnPos.X + 1.5, lampY, lampZVoor)), voorLampKleur)
-    local achterlampL = maakPart("Achterlamp_L", lampSize, CFrame.new(Vector3.new(spawnPos.X - 1.5, lampY, lampZAchter)), achterlampKleur)
-    local achterlampR = maakPart("Achterlamp_R", lampSize, CFrame.new(Vector3.new(spawnPos.X + 1.5, lampY, lampZAchter)), achterlampKleur)
-
-    for _, lamp in ipairs({koplampL, koplampR, achterlampL, achterlampR}) do
-        lamp.Material = Enum.Material.Neon
-        lamp.CanCollide = false
-        lamp.Massless = true
-        weld(body, lamp)
-    end
-
-    -- ECHTE VehicleSeat!
+    -- ECHTE VehicleSeat — NIET massless, WEL CanCollide
     local seat = Instance.new("VehicleSeat")
     seat.Name = "VehicleSeat"
     seat.Size = Vector3.new(2.4, 0.5, 2.4)
@@ -173,11 +140,12 @@ local function bouwAuto(spawnPos)
     seat.Color = Color3.fromRGB(0, 200, 0)
     seat.Anchored = false
     seat.CanCollide = true
-    seat.Massless = true
+    seat.Massless = false  -- ⚠️ NIET massless, anders valt character eraf
     seat.Parent = car
     weld(body, seat)
     huidigeSeat = seat
 
+    -- Beweging
     local att = Instance.new("Attachment")
     att.Parent = body
     att.WorldPosition = body.Position
@@ -216,23 +184,6 @@ local function bouwAuto(spawnPos)
         else
             angularVel.AngularVelocity = Vector3.new(0, 0, 0)
         end
-
-        if seat.Occupant then
-            koplampL.Color = voorLampKleur
-            koplampR.Color = voorLampKleur
-            if throttle < -0.1 or math.abs(throttle) < 0.1 then
-                achterlampL.Color = Color3.fromRGB(255, 0, 0)
-                achterlampR.Color = Color3.fromRGB(255, 0, 0)
-            else
-                achterlampL.Color = Color3.fromRGB(180, 0, 0)
-                achterlampR.Color = Color3.fromRGB(180, 0, 0)
-            end
-        else
-            koplampL.Color = Color3.fromRGB(30, 30, 30)
-            koplampR.Color = Color3.fromRGB(30, 30, 30)
-            achterlampL.Color = Color3.fromRGB(40, 0, 0)
-            achterlampR.Color = Color3.fromRGB(40, 0, 0)
-        end
     end)
 
     return car
@@ -270,7 +221,7 @@ sitButton.MouseButton1Click:Connect(function()
     if not humanoid then return end
 
     if not isInAuto then
-        -- Instappen via echte Seat
+        -- Instappen
         huidigeSeat:Sit(humanoid)
         isInAuto = true
         sitButton.Text = "✅ Ingestapt!"
@@ -285,17 +236,4 @@ sitButton.MouseButton1Click:Connect(function()
     sitButton.Text = "Instappen"
 end)
 
-deleteButton.MouseButton1Click:Connect(function()
-    if huidigeAuto then
-        isInAuto = false
-        huidigeAuto:Destroy()
-        huidigeAuto = nil
-        huidigeBody = nil
-        huidigeSeat = nil
-        deleteButton.Text = "✅ Verwijderd!"
-        task.wait(1)
-        deleteButton.Text = "Auto Verwijderen"
-    end
-end)
-
-print("✅ Auto Spawner v43 geladen! Gebruik 'Instappen' om in de echte VehicleSeat te zitten.")
+print("✅ Auto Spawner v44 geladen! Gebruik 'Instappen' — seat is nu NIET massless.")
