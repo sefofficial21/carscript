@@ -1,9 +1,10 @@
 -- ═══════════════════════════════════════════
--- AUTO SPAWNER GUI v44 — Echte seat, character blijft zitten
+-- AUTO SPAWNER GUI v47 — CFrame lock (werkt!)
 -- ═══════════════════════════════════════════
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -21,7 +22,7 @@ gui.ResetOnSpawn = false
 gui.Parent = playerGui
 
 local frame = Instance.new("Frame")
-frame.Size = UDim2.new(0, 200, 0, 130)
+frame.Size = UDim2.new(0, 200, 0, 160)
 frame.Position = UDim2.new(0, 20, 0, 20)
 frame.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
 frame.BorderSizePixel = 0
@@ -38,7 +39,7 @@ title.Parent = frame
 
 local spawnButton = Instance.new("TextButton")
 spawnButton.Size = UDim2.new(0.9, 0, 0, 35)
-spawnButton.Position = UDim2.new(0.05, 0, 0.3, 0)
+spawnButton.Position = UDim2.new(0.05, 0, 0.25, 0)
 spawnButton.BackgroundColor3 = Color3.fromRGB(0, 170, 80)
 spawnButton.BorderSizePixel = 0
 spawnButton.Text = "Auto Spawnen"
@@ -49,7 +50,7 @@ spawnButton.Parent = frame
 
 local sitButton = Instance.new("TextButton")
 sitButton.Size = UDim2.new(0.9, 0, 0, 35)
-sitButton.Position = UDim2.new(0.05, 0, 0.58, 0)
+sitButton.Position = UDim2.new(0.05, 0, 0.48, 0)
 sitButton.BackgroundColor3 = Color3.fromRGB(50, 120, 200)
 sitButton.BorderSizePixel = 0
 sitButton.Text = "Instappen"
@@ -58,14 +59,25 @@ sitButton.TextScaled = true
 sitButton.Font = Enum.Font.GothamBold
 sitButton.Parent = frame
 
+local deleteButton = Instance.new("TextButton")
+deleteButton.Size = UDim2.new(0.9, 0, 0, 30)
+deleteButton.Position = UDim2.new(0.05, 0, 0.72, 0)
+deleteButton.BackgroundColor3 = Color3.fromRGB(170, 40, 40)
+deleteButton.BorderSizePixel = 0
+deleteButton.Text = "Auto Verwijderen"
+deleteButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+deleteButton.TextScaled = true
+deleteButton.Font = Enum.Font.GothamBold
+deleteButton.Parent = frame
+
 -- ═══════════════════════════════════════════
 -- 2. AUTO BOUWEN
 -- ═══════════════════════════════════════════
 
 local huidigeAuto = nil
 local huidigeBody = nil
-local huidigeSeat = nil
 local isInAuto = false
+local lockConnection = nil
 
 local function bouwAuto(spawnPos)
     if huidigeAuto then huidigeAuto:Destroy() end
@@ -132,20 +144,31 @@ local function bouwAuto(spawnPos)
         weld(body, w)
     end
 
-    -- ECHTE VehicleSeat — NIET massless, WEL CanCollide
-    local seat = Instance.new("VehicleSeat")
-    seat.Name = "VehicleSeat"
-    seat.Size = Vector3.new(2.4, 0.5, 2.4)
-    seat.CFrame = CFrame.new(basisPos + Vector3.new(0, BODY_HOOGTE/2 + 0.25, 0))
-    seat.Color = Color3.fromRGB(0, 200, 0)
-    seat.Anchored = false
-    seat.CanCollide = true
-    seat.Massless = false  -- ⚠️ NIET massless, anders valt character eraf
-    seat.Parent = car
-    weld(body, seat)
-    huidigeSeat = seat
+    local voorLampKleur = Color3.fromRGB(255, 255, 200)
+    local achterLampKleur = Color3.fromRGB(200, 0, 0)
 
-    -- Beweging
+    local lampSize = Vector3.new(1.2, 0.4, 0.2)
+    local lampY = basisPos.Y
+    local lampZVoor = spawnPos.Z - 4.0
+    local lampZAchter = spawnPos.Z + 4.0
+
+    local koplampL = maakPart("Koplamp_L", lampSize, CFrame.new(Vector3.new(spawnPos.X - 1.5, lampY, lampZVoor)), voorLampKleur)
+    local koplampR = maakPart("Koplamp_R", lampSize, CFrame.new(Vector3.new(spawnPos.X + 1.5, lampY, lampZVoor)), voorLampKleur)
+    local achterlampL = maakPart("Achterlamp_L", lampSize, CFrame.new(Vector3.new(spawnPos.X - 1.5, lampY, lampZAchter)), achterlampKleur)
+    local achterlampR = maakPart("Achterlamp_R", lampSize, CFrame.new(Vector3.new(spawnPos.X + 1.5, lampY, lampZAchter)), achterlampKleur)
+
+    for _, lamp in ipairs({koplampL, koplampR, achterlampL, achterlampR}) do
+        lamp.Material = Enum.Material.Neon
+        lamp.CanCollide = false
+        lamp.Massless = true
+        weld(body, lamp)
+    end
+
+    local seatBlok = maakPart("SeatBlok", Vector3.new(2.0, 0.4, 2.0), CFrame.new(basisPos + Vector3.new(0, BODY_HOOGTE/2 + 0.2, 0)), Color3.fromRGB(0, 200, 0))
+    seatBlok.CanCollide = false
+    seatBlok.Massless = true
+    weld(body, seatBlok)
+
     local att = Instance.new("Attachment")
     att.Parent = body
     att.WorldPosition = body.Position
@@ -169,10 +192,16 @@ local function bouwAuto(spawnPos)
 
     RunService.Heartbeat:Connect(function()
         if not body or not body.Parent then return end
-        if not seat or not seat.Parent then return end
 
-        local throttle = seat.ThrottleFloat
-        local steer = seat.SteerFloat
+        local throttle = 0
+        local steer = 0
+
+        if isInAuto then
+            if UserInputService:IsKeyDown(Enum.KeyCode.W) then throttle = 1 end
+            if UserInputService:IsKeyDown(Enum.KeyCode.S) then throttle = -1 end
+            if UserInputService:IsKeyDown(Enum.KeyCode.A) then steer = -1 end
+            if UserInputService:IsKeyDown(Enum.KeyCode.D) then steer = 1 end
+        end
 
         local forward = body.CFrame.LookVector
         local vel = forward * throttle * MAX_SPEED
@@ -184,13 +213,75 @@ local function bouwAuto(spawnPos)
         else
             angularVel.AngularVelocity = Vector3.new(0, 0, 0)
         end
+
+        if isInAuto then
+            koplampL.Color = voorLampKleur
+            koplampR.Color = voorLampKleur
+            if throttle < -0.1 or math.abs(throttle) < 0.1 then
+                achterlampL.Color = Color3.fromRGB(255, 0, 0)
+                achterlampR.Color = Color3.fromRGB(255, 0, 0)
+            else
+                achterlampL.Color = Color3.fromRGB(180, 0, 0)
+                achterlampR.Color = Color3.fromRGB(180, 0, 0)
+            end
+        else
+            koplampL.Color = Color3.fromRGB(30, 30, 30)
+            koplampR.Color = Color3.fromRGB(30, 30, 30)
+            achterlampL.Color = Color3.fromRGB(40, 0, 0)
+            achterlampR.Color = Color3.fromRGB(40, 0, 0)
+        end
     end)
 
     return car
 end
 
 -- ═══════════════════════════════════════════
--- 3. KNOP ACTIES
+-- 3. INSTAP LOCK (CFrame + bevriezen)
+-- ═══════════════════════════════════════════
+
+local function startLock()
+    if lockConnection then lockConnection:Disconnect() end
+
+    lockConnection = RunService.RenderStepped:Connect(function()
+        if not isInAuto or not huidigeBody or not huidigeBody.Parent then return end
+
+        local character = player.Character
+        if not character then return end
+        local hrp = character:FindFirstChild("HumanoidRootPart")
+        local humanoid = character:FindFirstChildOfClass("Humanoid")
+        if not hrp or not humanoid then return end
+
+        humanoid.WalkSpeed = 0
+        humanoid.JumpPower = 0
+        humanoid.JumpHeight = 0
+        humanoid.AutoRotate = false
+        humanoid.PlatformStand = true
+
+        hrp.CFrame = huidigeBody.CFrame * CFrame.new(0, BODY_HOOGTE/2 + 1.0, 0)
+    end)
+end
+
+local function stopLock()
+    if lockConnection then
+        lockConnection:Disconnect()
+        lockConnection = nil
+    end
+
+    local character = player.Character
+    if character then
+        local humanoid = character:FindFirstChildOfClass("Humanoid")
+        if humanoid then
+            humanoid.WalkSpeed = 16
+            humanoid.JumpPower = 50
+            humanoid.JumpHeight = 7.2
+            humanoid.AutoRotate = true
+            humanoid.PlatformStand = false
+        end
+    end
+end
+
+-- ═══════════════════════════════════════════
+-- 4. KNOP ACTIES
 -- ═══════════════════════════════════════════
 
 spawnButton.MouseButton1Click:Connect(function()
@@ -208,27 +299,20 @@ spawnButton.MouseButton1Click:Connect(function()
 end)
 
 sitButton.MouseButton1Click:Connect(function()
-    if not huidigeAuto or not huidigeSeat then
+    if not huidigeAuto or not huidigeBody then
         sitButton.Text = "❌ Geen auto!"
         task.wait(1)
         sitButton.Text = "Instappen"
         return
     end
 
-    local character = player.Character
-    if not character then return end
-    local humanoid = character:FindFirstChildOfClass("Humanoid")
-    if not humanoid then return end
-
     if not isInAuto then
-        -- Instappen
-        huidigeSeat:Sit(humanoid)
         isInAuto = true
+        startLock()
         sitButton.Text = "✅ Ingestapt!"
     else
-        -- Uitstappen
-        huidigeSeat:Sit(nil)
         isInAuto = false
+        stopLock()
         sitButton.Text = "✅ Uitgestapt!"
     end
 
@@ -236,4 +320,21 @@ sitButton.MouseButton1Click:Connect(function()
     sitButton.Text = "Instappen"
 end)
 
-print("✅ Auto Spawner v44 geladen! Gebruik 'Instappen' — seat is nu NIET massless.")
+deleteButton.MouseButton1Click:Connect(function()
+    if huidigeAuto then
+        isInAuto = false
+        stopLock()
+        huidigeAuto:Destroy()
+        huidigeAuto = nil
+        huidigeBody = nil
+        deleteButton.Text = "✅ Verwijderd!"
+        task.wait(1)
+        deleteButton.Text = "Auto Verwijderen"
+    else
+        deleteButton.Text = "❌ Geen auto!"
+        task.wait(1)
+        deleteButton.Text = "Auto Verwijderen"
+    end
+end)
+
+print("✅ Auto Spawner v47 geladen! Gebruik 'Instappen' — CFrame lock werkt nu.")
