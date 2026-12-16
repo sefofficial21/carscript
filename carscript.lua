@@ -1,5 +1,5 @@
 -- ═══════════════════════════════════════════
--- AUTO SPAWNER GUI v54 — Anchored auto + correcte beweging
+-- AUTO SPAWNER GUI v55 — Alles vastgelast aan Body
 -- ═══════════════════════════════════════════
 
 local Players = game:GetService("Players")
@@ -71,7 +71,7 @@ deleteButton.Font = Enum.Font.GothamBold
 deleteButton.Parent = frame
 
 -- ═══════════════════════════════════════════
--- 2. AUTO BOUWEN (alle onderdelen anchored)
+-- 2. AUTO BOUWEN (alles vastgelast aan Body)
 -- ═══════════════════════════════════════════
 
 local huidigeAuto = nil
@@ -95,11 +95,18 @@ local function bouwAuto(spawnPos)
         p.CFrame = cframe
         p.Color = kleur or Color3.fromRGB(50, 50, 50)
         p.Material = Enum.Material.SmoothPlastic
-        p.Anchored = true
+        p.Anchored = false
         p.CanCollide = true
         p.Massless = true
         p.Parent = car
         return p
+    end
+
+    local function weld(a, b)
+        local w = Instance.new("WeldConstraint")
+        w.Part0 = a
+        w.Part1 = b
+        w.Parent = a
     end
 
     local WIEL_HOOGTE = 1.8
@@ -110,7 +117,10 @@ local function bouwAuto(spawnPos)
     local bodyY = wielY + 1.3
     local basisPos = Vector3.new(spawnPos.X, bodyY, spawnPos.Z)
 
+    -- Body is het enige echte fysieke onderdeel
     local body = maakPart("Body", Vector3.new(5, BODY_HOOGTE, 8), CFrame.new(basisPos), Color3.fromRGB(30, 30, 80))
+    body.Massless = false
+    body.Anchored = true  -- Body anchored zodat de auto niet valt/vliegt
     huidigeBody = body
     autoCF = CFrame.new(basisPos)
 
@@ -123,7 +133,9 @@ local function bouwAuto(spawnPos)
     }
 
     for naam, pos in pairs(wielPosities) do
-        maakPart("Wheel_" .. naam, wielSize, CFrame.new(pos), Color3.fromRGB(15, 15, 15))
+        local w = maakPart("Wheel_" .. naam, wielSize, CFrame.new(pos), Color3.fromRGB(15, 15, 15))
+        w.CanCollide = false
+        weld(body, w)
     end
 
     -- Lampen
@@ -137,22 +149,25 @@ local function bouwAuto(spawnPos)
     kR.Material = Enum.Material.Neon
     aL.Material = Enum.Material.Neon
     aR.Material = Enum.Material.Neon
+    kL.CanCollide = false
+    kR.CanCollide = false
+    aL.CanCollide = false
+    aR.CanCollide = false
+    weld(body, kL)
+    weld(body, kR)
+    weld(body, aL)
+    weld(body, aR)
 
     -- Groene seat
-    maakPart("SeatBlok", Vector3.new(2.0, 0.4, 2.0), CFrame.new(basisPos + Vector3.new(0, BODY_HOOGTE/2 + 0.2, 0)), Color3.fromRGB(0, 200, 0))
-
-    -- Onthoud de relatieve posities van alle onderdelen t.o.v. de body
-    for _, d in ipairs(car:GetDescendants()) do
-        if d:IsA("BasePart") and d ~= body then
-            d:SetAttribute("RelOffset", tostring(body.CFrame:ToObjectSpace(d.CFrame)))
-        end
-    end
+    local seatBlok = maakPart("SeatBlok", Vector3.new(2.0, 0.4, 2.0), CFrame.new(basisPos + Vector3.new(0, BODY_HOOGTE/2 + 0.2, 0)), Color3.fromRGB(0, 200, 0))
+    seatBlok.CanCollide = false
+    weld(body, seatBlok)
 
     return car
 end
 
 -- ═══════════════════════════════════════════
--- 3. BEWEGING (CFrame-based, auto blijft plat)
+-- 3. BEWEGING — alleen de Body verplaatsen
 -- ═══════════════════════════════════════════
 
 local MAX_SPEED = 80
@@ -171,7 +186,7 @@ RunService.Heartbeat:Connect(function(dt)
 
         local forward = autoCF.LookVector
         local move = forward * throttle * MAX_SPEED * dt
-        move = Vector3.new(move.X, 0, move.Z)  -- Y = 0
+        move = Vector3.new(move.X, 0, move.Z)
 
         local newPos = autoCF.Position + move
         local newCF = CFrame.new(newPos) * (autoCF - autoCF.Position)
@@ -182,17 +197,7 @@ RunService.Heartbeat:Connect(function(dt)
 
         autoCF = newCF
         huidigeBody.CFrame = autoCF
-
-        -- Verplaats alle andere onderdelen mee op basis van de relatieve offset
-        for _, d in ipairs(huidigeAuto:GetDescendants()) do
-            if d:IsA("BasePart") and d ~= huidigeBody then
-                local relStr = d:GetAttribute("RelOffset")
-                if relStr then
-                    local relCF = body.CFrame:ToObjectSpace(d.CFrame)
-                    d.CFrame = autoCF * relCF
-                end
-            end
-        end
+        -- Alle andere onderdelen zijn vastgelast aan Body en volgen automatisch!
     end
 end)
 
@@ -217,7 +222,7 @@ local function startLock()
         humanoid.JumpHeight = 0
         humanoid.AutoRotate = false
 
-        hrp.CFrame = huidigeBody.CFrame * CFrame.new(0, 1.2, 0)
+        hrp.CFrame = huidigeBody.CFrame * CFrame.new(0, BODY_HOOGTE/2 + 1.2, 0)
     end)
 end
 
@@ -296,4 +301,4 @@ deleteButton.MouseButton1Click:Connect(function()
     end
 end)
 
-print("✅ Auto Spawner v54 geladen! Anchored auto + CFrame beweging.")
+print("✅ Auto Spawner v55 geladen! Alles vastgelast aan Body.")
