@@ -1,5 +1,5 @@
 -- ═══════════════════════════════════════════
--- AUTO SPAWNER GUI v51 — Auto op de grond, speler erop
+-- AUTO SPAWNER GUI v52 — Anchored auto + CFrame lock
 -- ═══════════════════════════════════════════
 
 local Players = game:GetService("Players")
@@ -71,13 +71,14 @@ deleteButton.Font = Enum.Font.GothamBold
 deleteButton.Parent = frame
 
 -- ═══════════════════════════════════════════
--- 2. AUTO BOUWEN
+-- 2. AUTO BOUWEN (anchored!)
 -- ═══════════════════════════════════════════
 
 local huidigeAuto = nil
 local huidigeBody = nil
 local isInAuto = false
 local lockConnection = nil
+local autoCF = CFrame.new()  -- huidige positie van de auto
 
 local function bouwAuto(spawnPos)
     if huidigeAuto then huidigeAuto:Destroy() end
@@ -87,16 +88,16 @@ local function bouwAuto(spawnPos)
     car.Parent = workspace
     huidigeAuto = car
 
-    local function maakPart(naam, size, cframe, kleur)
+    local function maakPart(naam, size, cframe, kleur, anchored)
         local p = Instance.new("Part")
         p.Name = naam
         p.Size = size
         p.CFrame = cframe
         p.Color = kleur or Color3.fromRGB(50, 50, 50)
         p.Material = Enum.Material.SmoothPlastic
-        p.Anchored = false
+        p.Anchored = anchored or false
         p.CanCollide = true
-        p.Massless = false
+        p.Massless = true
         p.Parent = car
         return p
     end
@@ -111,22 +112,15 @@ local function bouwAuto(spawnPos)
     local WIEL_HOOGTE = 1.8
     local WIEL_BREEDTE = 1.2
     local BODY_HOOGTE = 1.2
-    local BALLAST_HOOGTE = 0.4
 
-    -- Automatische hoogte zodat auto op de grond staat
     local wielY = (WIEL_HOOGTE / 2) + 0.5
     local bodyY = wielY + 1.3
-    local ballastY = bodyY - 0.8
-
     local basisPos = Vector3.new(spawnPos.X, bodyY, spawnPos.Z)
 
-    local body = maakPart("Body", Vector3.new(5, BODY_HOOGTE, 8), CFrame.new(basisPos), Color3.fromRGB(30, 30, 80))
-    body.CustomPhysicalProperties = PhysicalProperties.new(3, 0.5, 0.5, 1, 1)
+    -- Auto is ANCHORED zodat hij niet kan vliegen
+    local body = maakPart("Body", Vector3.new(5, BODY_HOOGTE, 8), CFrame.new(basisPos), Color3.fromRGB(30, 30, 80), true)
     huidigeBody = body
-
-    local ballast = maakPart("Ballast", Vector3.new(4.5, BALLAST_HOOGTE, 7), CFrame.new(Vector3.new(spawnPos.X, ballastY, spawnPos.Z)), Color3.fromRGB(20, 20, 60))
-    ballast.CustomPhysicalProperties = PhysicalProperties.new(15, 0.5, 0.5, 1, 1)
-    weld(body, ballast)
+    autoCF = CFrame.new(basisPos)
 
     local wielSize = Vector3.new(WIEL_BREEDTE, WIEL_HOOGTE, WIEL_HOOGTE)
     local wielKleur = Color3.fromRGB(15, 15, 15)
@@ -139,107 +133,71 @@ local function bouwAuto(spawnPos)
     }
 
     for naam, pos in pairs(wielPosities) do
-        local w = maakPart("Wheel_" .. naam, wielSize, CFrame.new(pos), wielKleur)
+        local w = maakPart("Wheel_" .. naam, wielSize, CFrame.new(pos), wielKleur, true)
         w.CanCollide = false
-        w.Massless = true
         weld(body, w)
     end
 
-    local voorLampKleur = Color3.fromRGB(255, 255, 200)
-    local achterLampKleur = Color3.fromRGB(200, 0, 0)
-
+    -- Lampen
     local lampSize = Vector3.new(1.2, 0.4, 0.2)
     local lampY = basisPos.Y
-    local lampZVoor = spawnPos.Z - 4.0
-    local lampZAchter = spawnPos.Z + 4.0
-
-    local koplampL = maakPart("Koplamp_L", lampSize, CFrame.new(Vector3.new(spawnPos.X - 1.5, lampY, lampZVoor)), voorLampKleur)
-    local koplampR = maakPart("Koplamp_R", lampSize, CFrame.new(Vector3.new(spawnPos.X + 1.5, lampY, lampZVoor)), voorLampKleur)
-    local achterlampL = maakPart("Achterlamp_L", lampSize, CFrame.new(Vector3.new(spawnPos.X - 1.5, lampY, lampZAchter)), achterlampKleur)
-    local achterlampR = maakPart("Achterlamp_R", lampSize, CFrame.new(Vector3.new(spawnPos.X + 1.5, lampY, lampZAchter)), achterlampKleur)
+    local koplampL = maakPart("Koplamp_L", lampSize, CFrame.new(Vector3.new(spawnPos.X - 1.5, lampY, spawnPos.Z - 4.0)), Color3.fromRGB(255, 255, 200), true)
+    local koplampR = maakPart("Koplamp_R", lampSize, CFrame.new(Vector3.new(spawnPos.X + 1.5, lampY, spawnPos.Z - 4.0)), Color3.fromRGB(255, 255, 200), true)
+    local achterlampL = maakPart("Achterlamp_L", lampSize, CFrame.new(Vector3.new(spawnPos.X - 1.5, lampY, spawnPos.Z + 4.0)), Color3.fromRGB(200, 0, 0), true)
+    local achterlampR = maakPart("Achterlamp_R", lampSize, CFrame.new(Vector3.new(spawnPos.X + 1.5, lampY, spawnPos.Z + 4.0)), Color3.fromRGB(200, 0, 0), true)
 
     for _, lamp in ipairs({koplampL, koplampR, achterlampL, achterlampR}) do
         lamp.Material = Enum.Material.Neon
         lamp.CanCollide = false
-        lamp.Massless = true
         weld(body, lamp)
     end
 
-    local seatBlok = maakPart("SeatBlok", Vector3.new(2.0, 0.4, 2.0), CFrame.new(basisPos + Vector3.new(0, BODY_HOOGTE/2 + 0.2, 0)), Color3.fromRGB(0, 200, 0))
-    seatBlok.CanCollide = true
-    seatBlok.Massless = true
+    -- Groene seat
+    local seatBlok = maakPart("SeatBlok", Vector3.new(2.0, 0.4, 2.0), CFrame.new(basisPos + Vector3.new(0, BODY_HOOGTE/2 + 0.2, 0)), Color3.fromRGB(0, 200, 0), true)
+    seatBlok.CanCollide = false
     weld(body, seatBlok)
-
-    -- Zorg dat de auto op de grond blijft (geen vliegen)
-    local att = Instance.new("Attachment")
-    att.Parent = body
-    att.WorldPosition = body.Position
-
-    local linearVel = Instance.new("LinearVelocity")
-    linearVel.Attachment0 = att
-    linearVel.Parent = body
-    linearVel.MaxForce = 100000
-    linearVel.VectorVelocity = Vector3.new(0, 0, 0)
-    linearVel.RelativeTo = Enum.ActuatorRelativeTo.World
-
-    local angularVel = Instance.new("AngularVelocity")
-    angularVel.Attachment0 = att
-    angularVel.Parent = body
-    angularVel.MaxTorque = 100000
-    angularVel.AngularVelocity = Vector3.new(0, 0, 0)
-    angularVel.RelativeTo = Enum.ActuatorRelativeTo.World
-
-    local MAX_SPEED = 80
-    local MAX_STEER = 2.5
-
-    RunService.Heartbeat:Connect(function()
-        if not body or not body.Parent then return end
-
-        local throttle = 0
-        local steer = 0
-
-        if isInAuto then
-            if UserInputService:IsKeyDown(Enum.KeyCode.W) then throttle = 1 end
-            if UserInputService:IsKeyDown(Enum.KeyCode.S) then throttle = -1 end
-            if UserInputService:IsKeyDown(Enum.KeyCode.A) then steer = -1 end
-            if UserInputService:IsKeyDown(Enum.KeyCode.D) then steer = 1 end
-        end
-
-        -- Belangrijk: Y altijd 0 zodat de auto niet vliegt
-        local forward = body.CFrame.LookVector
-        local vel = forward * throttle * MAX_SPEED
-        vel = Vector3.new(vel.X, 0, vel.Z)
-        linearVel.VectorVelocity = vel
-
-        if math.abs(throttle) > 0.1 then
-            angularVel.AngularVelocity = Vector3.new(0, -steer * MAX_STEER, 0)
-        else
-            angularVel.AngularVelocity = Vector3.new(0, 0, 0)
-        end
-
-        if isInAuto then
-            koplampL.Color = voorLampKleur
-            koplampR.Color = voorLampKleur
-            if throttle < -0.1 or math.abs(throttle) < 0.1 then
-                achterlampL.Color = Color3.fromRGB(255, 0, 0)
-                achterlampR.Color = Color3.fromRGB(255, 0, 0)
-            else
-                achterlampL.Color = Color3.fromRGB(180, 0, 0)
-                achterlampR.Color = Color3.fromRGB(180, 0, 0)
-            end
-        else
-            koplampL.Color = Color3.fromRGB(30, 30, 30)
-            koplampR.Color = Color3.fromRGB(30, 30, 30)
-            achterlampL.Color = Color3.fromRGB(40, 0, 0)
-            achterlampR.Color = Color3.fromRGB(40, 0, 0)
-        end
-    end)
 
     return car
 end
 
 -- ═══════════════════════════════════════════
--- 3. INSTAP LOCK — speler op de auto
+-- 3. BEWEGING (CFrame-based, geen physics)
+-- ═══════════════════════════════════════════
+
+local MAX_SPEED = 80
+local MAX_STEER = 2.5
+
+RunService.Heartbeat:Connect(function(dt)
+    if not huidigeAuto or not huidigeBody or not huidigeBody.Parent then return end
+
+    if isInAuto then
+        local throttle = 0
+        local steer = 0
+        if UserInputService:IsKeyDown(Enum.KeyCode.W) then throttle = 1 end
+        if UserInputService:IsKeyDown(Enum.KeyCode.S) then throttle = -1 end
+        if UserInputService:IsKeyDown(Enum.KeyCode.A) then steer = -1 end
+        if UserInputService:IsKeyDown(Enum.KeyCode.D) then steer = 1 end
+
+        -- Beweeg de auto door zijn CFrame aan te passen
+        local forward = autoCF.LookVector
+        local move = forward * throttle * MAX_SPEED * dt
+        move = Vector3.new(move.X, 0, move.Z)  -- Y = 0, niet vliegen!
+
+        local newPos = autoCF.Position + move
+        local newCF = CFrame.new(newPos) * (autoCF - autoCF.Position)
+
+        -- Sturen
+        if math.abs(throttle) > 0.1 then
+            newCF = newCF * CFrame.Angles(0, -steer * MAX_STEER * dt, 0)
+        end
+
+        autoCF = newCF
+        huidigeBody.CFrame = autoCF
+    end
+end)
+
+-- ═══════════════════════════════════════════
+-- 4. INSTAP LOCK — speler op de auto
 -- ═══════════════════════════════════════════
 
 local function startLock()
@@ -254,14 +212,14 @@ local function startLock()
         local humanoid = character:FindFirstChildOfClass("Humanoid")
         if not hrp or not humanoid then return end
 
-        -- Bevries de humanoid zodat hij niet wegloopt
+        -- Bevries de humanoid
         humanoid.WalkSpeed = 0
         humanoid.JumpPower = 0
         humanoid.JumpHeight = 0
         humanoid.AutoRotate = false
 
-        -- Zet de speler OP de auto (niet erin)
-        hrp.CFrame = huidigeBody.CFrame * CFrame.new(0, BODY_HOOGTE/2 + 1.2, 0)
+        -- Zet de speler OP de auto (op de seat)
+        hrp.CFrame = huidigeBody.CFrame * CFrame.new(0, 1.2, 0)
     end)
 end
 
@@ -284,7 +242,7 @@ local function stopLock()
 end
 
 -- ═══════════════════════════════════════════
--- 4. KNOP ACTIES
+-- 5. KNOP ACTIES
 -- ═══════════════════════════════════════════
 
 spawnButton.MouseButton1Click:Connect(function()
@@ -340,4 +298,4 @@ deleteButton.MouseButton1Click:Connect(function()
     end
 end)
 
-print("✅ Auto Spawner v51 geladen! Speler blijft op de auto, auto vliegt niet meer.")
+print("✅ Auto Spawner v52 geladen! Auto is anchored, vliegt niet meer.")
