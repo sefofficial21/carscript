@@ -1,5 +1,5 @@
 -- ═══════════════════════════════════════════
--- AUTO SPAWNER GUI v56 — Alles anchored + groep beweging
+-- AUTO SPAWNER GUI v57 — Delta-based groep beweging
 -- ═══════════════════════════════════════════
 
 local Players = game:GetService("Players")
@@ -71,7 +71,7 @@ deleteButton.Font = Enum.Font.GothamBold
 deleteButton.Parent = frame
 
 -- ═══════════════════════════════════════════
--- 2. AUTO BOUWEN (alles anchored)
+-- 2. AUTO BOUWEN
 -- ═══════════════════════════════════════════
 
 local huidigeAuto = nil
@@ -79,7 +79,7 @@ local huidigeBody = nil
 local isInAuto = false
 local lockConnection = nil
 local autoCF = CFrame.new()
-local autoParts = {}  -- alle onderdelen met hun offset t.o.v. body
+local autoParts = {}  -- {part = Part, offset = CFrame}
 
 local function bouwAuto(spawnPos)
     if huidigeAuto then huidigeAuto:Destroy() end
@@ -146,13 +146,14 @@ local function bouwAuto(spawnPos)
     local seatBlok = maakPart("SeatBlok", Vector3.new(2.0, 0.4, 2.0), CFrame.new(basisPos + Vector3.new(0, BODY_HOOGTE/2 + 0.2, 0)), Color3.fromRGB(0, 200, 0))
     seatBlok.CanCollide = false
 
-    -- Sla de relatieve offset op van elk onderdeel t.o.v. de body
+    -- Sla offsets op als CFrame (relatief t.o.v. body)
     autoParts = {}
+    local bodyCF = body.CFrame
     for _, d in ipairs(car:GetDescendants()) do
-        if d:IsA("BasePart") then
+        if d:IsA("BasePart") and d ~= body then
             table.insert(autoParts, {
                 part = d,
-                offset = body.CFrame:ToObjectSpace(d.CFrame),
+                offset = bodyCF:ToObjectSpace(d.CFrame),
             })
         end
     end
@@ -161,7 +162,7 @@ local function bouwAuto(spawnPos)
 end
 
 -- ═══════════════════════════════════════════
--- 3. BEWEGING — alle onderdelen samen verplaatsen
+-- 3. BEWEGING — alle onderdelen samen via offset
 -- ═══════════════════════════════════════════
 
 local MAX_SPEED = 80
@@ -190,8 +191,9 @@ RunService.Heartbeat:Connect(function(dt)
         end
 
         autoCF = newCF
+        huidigeBody.CFrame = autoCF
 
-        -- Verplaats elk onderdeel op basis van zijn vaste offset
+        -- Verplaats elk onderdeel met dezelfde relatieve offset
         for _, item in ipairs(autoParts) do
             if item.part and item.part.Parent then
                 item.part.CFrame = autoCF * item.offset
@@ -201,7 +203,7 @@ RunService.Heartbeat:Connect(function(dt)
 end)
 
 -- ═══════════════════════════════════════════
--- 4. INSTAP LOCK — speler op de auto
+-- 4. INSTAP LOCK
 -- ═══════════════════════════════════════════
 
 local function startLock()
@@ -301,4 +303,4 @@ deleteButton.MouseButton1Click:Connect(function()
     end
 end)
 
-print("✅ Auto Spawner v56 geladen! Alles anchored + groep beweging.")
+print("✅ Auto Spawner v57 geladen! Delta-based groep beweging.")
