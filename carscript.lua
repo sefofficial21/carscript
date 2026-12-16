@@ -1,5 +1,5 @@
 -- ═══════════════════════════════════════════
--- AUTO SPAWNER GUI v35 — Character blijft in auto
+-- AUTO SPAWNER GUI v36 — 100% vast aan de auto
 -- ═══════════════════════════════════════════
 
 local Players = game:GetService("Players")
@@ -77,6 +77,7 @@ deleteButton.Parent = frame
 local huidigeAuto = nil
 local huidigeBody = nil
 local isInAuto = false
+local autoWeld = nil
 
 local function bouwAuto(spawnPos)
     if huidigeAuto then huidigeAuto:Destroy() end
@@ -163,13 +164,11 @@ local function bouwAuto(spawnPos)
         weld(body, lamp)
     end
 
-    -- Groene "seat" (alleen visueel, geen VehicleSeat)
     local seatBlok = maakPart("SeatBlok", Vector3.new(2.0, 0.4, 2.0), CFrame.new(basisPos + Vector3.new(0, BODY_HOOGTE/2 + 0.2, 0)), Color3.fromRGB(0, 200, 0))
     seatBlok.CanCollide = false
     seatBlok.Massless = true
     weld(body, seatBlok)
 
-    -- Beweging
     local att = Instance.new("Attachment")
     att.Parent = body
     att.WorldPosition = body.Position
@@ -237,26 +236,7 @@ local function bouwAuto(spawnPos)
 end
 
 -- ═══════════════════════════════════════════
--- 3. CHARACTER IN AUTO HOUDEN (elke frame)
--- ═══════════════════════════════════════════
-
-RunService.Heartbeat:Connect(function()
-    if not isInAuto or not huidigeBody or not huidigeBody.Parent then return end
-
-    local character = player.Character
-    if not character then return end
-    local hrp = character:FindFirstChild("HumanoidRootPart")
-    local humanoid = character:FindFirstChildOfClass("Humanoid")
-    if not hrp or not humanoid then return end
-
-    -- Zet character op de auto en houd hem daar
-    hrp.CFrame = huidigeBody.CFrame * CFrame.new(0, 1.5, 0)
-    humanoid.Sit = true
-    humanoid.Jump = false
-end)
-
--- ═══════════════════════════════════════════
--- 4. KNOP ACTIES
+-- 3. KNOP ACTIES
 -- ═══════════════════════════════════════════
 
 spawnButton.MouseButton1Click:Connect(function()
@@ -274,23 +254,44 @@ spawnButton.MouseButton1Click:Connect(function()
 end)
 
 sitButton.MouseButton1Click:Connect(function()
-    if not huidigeAuto then
+    if not huidigeAuto or not huidigeBody then
         sitButton.Text = "❌ Geen auto!"
         task.wait(1)
         sitButton.Text = "Instappen"
         return
     end
 
+    local character = player.Character
+    if not character then return end
+    local hrp = character:FindFirstChild("HumanoidRootPart")
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    if not hrp or not humanoid then return end
+
     if not isInAuto then
+        -- Instappen: zet character op de auto en WELD vast
         isInAuto = true
+        hrp.CFrame = huidigeBody.CFrame + Vector3.new(0, 1.5, 0)
+
+        if autoWeld then autoWeld:Destroy() end
+        autoWeld = Instance.new("WeldConstraint")
+        autoWeld.Part0 = hrp
+        autoWeld.Part1 = huidigeBody
+        autoWeld.Parent = hrp
+
+        humanoid.Sit = true
+        humanoid.Jump = false
+
         sitButton.Text = "✅ Ingestapt!"
     else
+        -- Uitstappen: verwijder weld
         isInAuto = false
-        local character = player.Character
-        if character then
-            local humanoid = character:FindFirstChildOfClass("Humanoid")
-            if humanoid then humanoid.Sit = false end
+        if autoWeld then
+            autoWeld:Destroy()
+            autoWeld = nil
         end
+        humanoid.Sit = false
+
+        hrp.CFrame = huidigeBody.CFrame + Vector3.new(5, 1.5, 0)
         sitButton.Text = "✅ Uitgestapt!"
     end
 
@@ -301,6 +302,10 @@ end)
 deleteButton.MouseButton1Click:Connect(function()
     if huidigeAuto then
         isInAuto = false
+        if autoWeld then
+            autoWeld:Destroy()
+            autoWeld = nil
+        end
         huidigeAuto:Destroy()
         huidigeAuto = nil
         huidigeBody = nil
@@ -310,4 +315,4 @@ deleteButton.MouseButton1Click:Connect(function()
     end
 end)
 
-print("✅ Auto Spawner v35 geladen! Character blijft nu in de auto tijdens het rijden.")
+print("✅ Auto Spawner v36 geladen! Character zit nu 100% vast aan de auto.")
