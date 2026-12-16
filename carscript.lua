@@ -1,5 +1,5 @@
 -- ═══════════════════════════════════════════
--- AUTO SPAWNER GUI v33 — Simpel instappen
+-- AUTO SPAWNER GUI v34 — Echte VehicleSeat + automatisch instappen
 -- ═══════════════════════════════════════════
 
 local Players = game:GetService("Players")
@@ -76,6 +76,7 @@ deleteButton.Parent = frame
 
 local huidigeAuto = nil
 local isInAuto = false
+local huidigeWeld = nil
 
 local function bouwAuto(spawnPos)
     if huidigeAuto then huidigeAuto:Destroy() end
@@ -161,10 +162,16 @@ local function bouwAuto(spawnPos)
         weld(body, lamp)
     end
 
-    -- Groene seat (visueel)
-    local seat = maakPart("Seat", Vector3.new(2.0, 0.4, 2.0), CFrame.new(basisPos + Vector3.new(0, BODY_HOOGTE/2 + 0.2, 0)), Color3.fromRGB(0, 200, 0))
-    seat.CanCollide = false
+    -- Echte VehicleSeat!
+    local seat = Instance.new("VehicleSeat")
+    seat.Name = "VehicleSeat"
+    seat.Size = Vector3.new(2.4, 0.5, 2.4)
+    seat.CFrame = CFrame.new(basisPos + Vector3.new(0, BODY_HOOGTE/2 + 0.25, 0))
+    seat.Color = Color3.fromRGB(0, 200, 0)
+    seat.Anchored = false
+    seat.CanCollide = true
     seat.Massless = true
+    seat.Parent = car
     weld(body, seat)
 
     -- Beweging
@@ -191,16 +198,10 @@ local function bouwAuto(spawnPos)
 
     RunService.Heartbeat:Connect(function()
         if not body or not body.Parent then return end
+        if not seat or not seat.Parent then return end
 
-        local throttle = 0
-        local steer = 0
-
-        if isInAuto then
-            if UserInputService:IsKeyDown(Enum.KeyCode.W) then throttle = 1 end
-            if UserInputService:IsKeyDown(Enum.KeyCode.S) then throttle = -1 end
-            if UserInputService:IsKeyDown(Enum.KeyCode.A) then steer = -1 end
-            if UserInputService:IsKeyDown(Enum.KeyCode.D) then steer = 1 end
-        end
+        local throttle = seat.ThrottleFloat
+        local steer = seat.SteerFloat
 
         local forward = body.CFrame.LookVector
         local vel = forward * throttle * MAX_SPEED
@@ -213,8 +214,7 @@ local function bouwAuto(spawnPos)
             angularVel.AngularVelocity = Vector3.new(0, 0, 0)
         end
 
-        -- Lichten
-        if isInAuto then
+        if seat.Occupant then
             koplampL.Color = voorLampKleur
             koplampR.Color = voorLampKleur
             if throttle < -0.1 or math.abs(throttle) < 0.1 then
@@ -261,27 +261,20 @@ sitButton.MouseButton1Click:Connect(function()
         return
     end
 
+    local seat = huidigeAuto:FindFirstChild("VehicleSeat")
     local character = player.Character
-    if not character then return end
-    local hrp = character:FindFirstChild("HumanoidRootPart")
-    local body = huidigeAuto:FindFirstChild("Body")
-    if not hrp or not body then return end
+    if not seat or not character then return end
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    if not humanoid then return end
 
     if not isInAuto then
-        -- Instappen: zet character op de auto en zet Sit aan
-        local humanoid = character:FindFirstChildOfClass("Humanoid")
-        if humanoid then
-            hrp.CFrame = body.CFrame + Vector3.new(0, 2, 0)
-            humanoid.Sit = true
-        end
+        -- Instappen via echte Seat
+        seat:Sit(humanoid)
         isInAuto = true
         sitButton.Text = "✅ Ingestapt!"
     else
         -- Uitstappen
-        local humanoid = character:FindFirstChildOfClass("Humanoid")
-        if humanoid then
-            humanoid.Sit = false
-        end
+        seat:Sit(nil)
         isInAuto = false
         sitButton.Text = "✅ Uitgestapt!"
     end
@@ -301,4 +294,4 @@ deleteButton.MouseButton1Click:Connect(function()
     end
 end)
 
-print("✅ Auto Spawner v33 geladen! Gebruik 'Instappen' om in te stappen.")
+print("✅ Auto Spawner v34 geladen! Gebruik 'Instappen' om in de auto te zitten.")
