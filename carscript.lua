@@ -1,11 +1,9 @@
 -- ═══════════════════════════════════════════
--- AUTO SPAWNER GUI v59 — Volledige GitHub code
--- Werkt via executor, voor alle spelers
+-- AUTO SPAWNER GUI v60 — Automatisch instappen op seat
 -- ═══════════════════════════════════════════
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -23,7 +21,7 @@ gui.ResetOnSpawn = false
 gui.Parent = playerGui
 
 local frame = Instance.new("Frame")
-frame.Size = UDim2.new(0, 200, 0, 160)
+frame.Size = UDim2.new(0, 200, 0, 120)
 frame.Position = UDim2.new(0, 20, 0, 20)
 frame.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
 frame.BorderSizePixel = 0
@@ -40,7 +38,7 @@ title.Parent = frame
 
 local spawnButton = Instance.new("TextButton")
 spawnButton.Size = UDim2.new(0.9, 0, 0, 35)
-spawnButton.Position = UDim2.new(0.05, 0, 0.25, 0)
+spawnButton.Position = UDim2.new(0.05, 0, 0.3, 0)
 spawnButton.BackgroundColor3 = Color3.fromRGB(0, 170, 80)
 spawnButton.BorderSizePixel = 0
 spawnButton.Text = "Auto Spawnen"
@@ -49,20 +47,9 @@ spawnButton.TextScaled = true
 spawnButton.Font = Enum.Font.GothamBold
 spawnButton.Parent = frame
 
-local sitButton = Instance.new("TextButton")
-sitButton.Size = UDim2.new(0.9, 0, 0, 35)
-sitButton.Position = UDim2.new(0.05, 0, 0.48, 0)
-sitButton.BackgroundColor3 = Color3.fromRGB(50, 120, 200)
-sitButton.BorderSizePixel = 0
-sitButton.Text = "Instappen"
-sitButton.TextColor3 = Color3.fromRGB(255, 255, 255)
-sitButton.TextScaled = true
-sitButton.Font = Enum.Font.GothamBold
-sitButton.Parent = frame
-
 local deleteButton = Instance.new("TextButton")
 deleteButton.Size = UDim2.new(0.9, 0, 0, 30)
-deleteButton.Position = UDim2.new(0.05, 0, 0.72, 0)
+deleteButton.Position = UDim2.new(0.05, 0, 0.68, 0)
 deleteButton.BackgroundColor3 = Color3.fromRGB(170, 40, 40)
 deleteButton.BorderSizePixel = 0
 deleteButton.Text = "Auto Verwijderen"
@@ -72,13 +59,13 @@ deleteButton.Font = Enum.Font.GothamBold
 deleteButton.Parent = frame
 
 -- ═══════════════════════════════════════════
--- 2. AUTO BOUWEN (geanimeerd, geen Anchored)
+-- 2. AUTO BOUWEN
 -- ═══════════════════════════════════════════
 
 local huidigeAuto = nil
 local huidigeBody = nil
 local huidigeSeat = nil
-local isInAuto = false
+local autoPlaats = CFrame.new()
 
 local function bouwAuto(spawnPos)
     if huidigeAuto then huidigeAuto:Destroy() end
@@ -117,13 +104,14 @@ local function bouwAuto(spawnPos)
     local bodyY = wielY + 1.3
     local ballastY = bodyY - 0.8
     local basisPos = Vector3.new(spawnPos.X, bodyY, spawnPos.Z)
+    autoPlaats = CFrame.new(basisPos)
 
     -- Body
     local body = maakPart("Body", Vector3.new(5, BODY_HOOGTE, 8), CFrame.new(basisPos), Color3.fromRGB(30, 30, 80))
     body.CustomPhysicalProperties = PhysicalProperties.new(3, 0.5, 0.5, 1, 1)
     huidigeBody = body
 
-    -- Ballast (zwaartepunt laag)
+    -- Ballast
     local ballast = maakPart("Ballast", Vector3.new(4.5, 0.4, 7), CFrame.new(Vector3.new(spawnPos.X, ballastY, spawnPos.Z)), Color3.fromRGB(20, 20, 60))
     ballast.CustomPhysicalProperties = PhysicalProperties.new(15, 0.5, 0.5, 1, 1)
     weld(body, ballast)
@@ -156,7 +144,7 @@ local function bouwAuto(spawnPos)
     local koplampL = maakPart("Koplamp_L", lampSize, CFrame.new(Vector3.new(spawnPos.X - 1.5, lampY, lampZVoor)), voorLampKleur)
     local koplampR = maakPart("Koplamp_R", lampSize, CFrame.new(Vector3.new(spawnPos.X + 1.5, lampY, lampZVoor)), voorLampKleur)
     local achterlampL = maakPart("Achterlamp_L", lampSize, CFrame.new(Vector3.new(spawnPos.X - 1.5, lampY, lampZAchter)), achterLampKleur)
-    local achterlampR = maakPart("Achterlamp_R", lampSize, CFrame.new(Vector3.new(spawnPos.X + 1.5, lampY, lampZAchter)), achterLampKleur)
+    local achterlampR = maakPart("Achterlamp_R", lampSize, CFrame.new(Vector3.new(spawnPos.X + 1.5, lampY, lampZAchter)), achterlampKleur)
 
     for _, lamp in ipairs({koplampL, koplampR, achterlampL, achterlampR}) do
         lamp.Material = Enum.Material.Neon
@@ -240,7 +228,32 @@ local function bouwAuto(spawnPos)
 end
 
 -- ═══════════════════════════════════════════
--- 3. KNOP ACTIES
+-- 3. AUTOMATISCH INSTAPPEN ALS JE OP DE SEAT STAAT
+-- ═══════════════════════════════════════════
+
+RunService.Heartbeat:Connect(function()
+    if not huidigeSeat or not huidigeSeat.Parent then return end
+
+    local character = player.Character
+    if not character then return end
+    local hrp = character:FindFirstChild("HumanoidRootPart")
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    if not hrp or not humanoid then return end
+
+    -- Als de speler nog niet in de seat zit
+    if not huidigeSeat.Occupant then
+        -- Check of de speler dicht bij de seat staat (binnen 4 studs)
+        local distance = (hrp.Position - huidigeSeat.Position).Magnitude
+        if distance < 4 then
+            pcall(function()
+                huidigeSeat:Sit(humanoid)
+            end)
+        end
+    end
+end)
+
+-- ═══════════════════════════════════════════
+-- 4. KNOP ACTIES
 -- ═══════════════════════════════════════════
 
 spawnButton.MouseButton1Click:Connect(function()
@@ -257,36 +270,8 @@ spawnButton.MouseButton1Click:Connect(function()
     spawnButton.Text = "Auto Spawnen"
 end)
 
-sitButton.MouseButton1Click:Connect(function()
-    if not huidigeSeat then
-        sitButton.Text = "❌ Geen auto!"
-        task.wait(1)
-        sitButton.Text = "Instappen"
-        return
-    end
-
-    local character = player.Character
-    if not character then return end
-    local humanoid = character:FindFirstChildOfClass("Humanoid")
-    if not humanoid then return end
-
-    if not isInAuto then
-        huidigeSeat:Sit(humanoid)
-        isInAuto = true
-        sitButton.Text = "✅ Ingestapt!"
-    else
-        huidigeSeat:Sit(nil)
-        isInAuto = false
-        sitButton.Text = "✅ Uitgestapt!"
-    end
-
-    task.wait(1)
-    sitButton.Text = "Instappen"
-end)
-
 deleteButton.MouseButton1Click:Connect(function()
     if huidigeAuto then
-        isInAuto = false
         huidigeAuto:Destroy()
         huidigeAuto = nil
         huidigeBody = nil
@@ -301,4 +286,4 @@ deleteButton.MouseButton1Click:Connect(function()
     end
 end)
 
-print("✅ Auto Spawner v59 geladen! Klik Auto Spawnen, dan Instappen.")
+print("✅ Auto Spawner v60 geladen! Loop naar de groene seat om automatisch in te stappen.")
